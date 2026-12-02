@@ -3,6 +3,8 @@
 // are specific to the AQL query framework and does not necessarily
 // match the actual database schema.
 
+export type * from './investments';
+
 type JsonString = string;
 
 export type DbAccount = {
@@ -39,6 +41,7 @@ export type DbAccount = {
     | null;
   account_group_id?: DbAccountGroup['id'] | null;
   currency?: string | null;
+  investment?: 1 | 0 | null;
 };
 
 export type DbAccountGroup = {
@@ -206,6 +209,7 @@ export type DbTransaction = {
   acct: DbAccount['id'];
   amount: number;
   converted_amount?: number | null;
+  investment_type?: 'trade' | 'market-value' | null;
   sort_order: number;
   parent_id?: DbTransaction['id'] | null;
   category?: DbCategory['id'] | null;

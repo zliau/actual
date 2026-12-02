@@ -20,6 +20,7 @@
     "#accounts": "./src/accounts/index.ts",
     "#budget": "./src/budget/index.ts",
     "#exchange-rates": "./src/exchange-rates/index.ts",
+    "#investments": "./src/investments/index.ts",
     "#payees": "./src/payees/index.ts",
     "#payees/location-platform": {
       "mobile": "./src/payees/location-platform.mobile.ts",

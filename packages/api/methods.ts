@@ -25,6 +25,7 @@ import type { SyncedPrefs } from '@actual-app/core/types/prefs';
 import type { EverythingButIdOptional } from '@actual-app/core/types/util';
 
 export { q } from './app/query';
+export * from './methods-investments';
 
 export async function runImport(
   budgetName: APIFileEntity['name'],

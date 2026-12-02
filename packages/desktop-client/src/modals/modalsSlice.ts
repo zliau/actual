@@ -31,6 +31,7 @@ import { createAppAsyncThunk } from '#redux';
 import { signOut } from '#users/usersSlice';
 
 import type { CurrencyModal } from './currencyModals';
+import type { InvestmentModal } from './investmentModals';
 
 const sliceName = 'modals';
 
@@ -45,6 +46,7 @@ export type ConfirmTransactionEditReason =
 
 export type Modal =
   | CurrencyModal
+  | InvestmentModal
   | {
       name: 'api-key';
       options: { fileId: string; apiKey?: ApiKey; onChange: () => void };

@@ -39,7 +39,11 @@ import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { closeModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
-import { AccountCurrencyField } from './AccountCurrencyField';
+import {
+  AccountCurrencyField,
+  useNewAccountCurrency,
+} from './AccountCurrencyField';
+import { InvestmentAccountCheckbox } from './InvestmentAccountCheckbox';
 
 export function CreateLocalAccountModal() {
   const { t } = useTranslation();
@@ -55,6 +59,8 @@ export function CreateLocalAccountModal() {
     useFeatureFlag('mobileCalculator') && isNarrowWidth;
   // An empty code is the main currency
   const [currency, setCurrency] = useState('');
+  const [isInvestment, setIsInvestment] = useState(false);
+  const accountCurrency = useNewAccountCurrency(currency, isInvestment);
 
   const [nameError, setNameError] = useState(null);
   const [balanceError, setBalanceError] = useState(false);
@@ -86,8 +92,9 @@ export function CreateLocalAccountModal() {
         {
           name,
           balance: toRelaxedNumber(balance),
-          offBudget: offbudget,
-          currency: currency || null,
+          offBudget: offbudget || isInvestment,
+          currency: accountCurrency,
+          investment: isInvestment,
         },
         {
           onSuccess: id => {
@@ -165,7 +172,11 @@ export function CreateLocalAccountModal() {
                 </FormError>
               )}
 
-              <AccountCurrencyField value={currency} onChange={setCurrency} />
+              <AccountCurrencyField
+                value={currency}
+                onChange={setCurrency}
+                isInvestment={isInvestment}
+              />
 
               <View
                 style={{
@@ -175,6 +186,10 @@ export function CreateLocalAccountModal() {
                 }}
               >
                 <View style={{ flexDirection: 'column' }}>
+                  <InvestmentAccountCheckbox
+                    checked={isInvestment}
+                    onChange={setIsInvestment}
+                  />
                   <View
                     style={{
                       flexDirection: 'row',
@@ -184,7 +199,8 @@ export function CreateLocalAccountModal() {
                     <Checkbox
                       id="offbudget"
                       name="offbudget"
-                      checked={offbudget}
+                      checked={offbudget || isInvestment}
+                      disabled={isInvestment}
                       onChange={() => setOffbudget(!offbudget)}
                     />
                     <label
@@ -228,7 +244,10 @@ export function CreateLocalAccountModal() {
                 </View>
               </View>
 
-              <InlineField label={t('Balance')} width="100%">
+              <InlineField
+                label={isInvestment ? t('Starting cash') : t('Balance')}
+                width="100%"
+              >
                 {isCalculatorEnabled ? (
                   <CalculatorAmountInput
                     variant="signed"

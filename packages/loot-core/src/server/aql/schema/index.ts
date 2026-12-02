@@ -9,6 +9,11 @@ import {
   transactionCurrencyFields,
   transactionCurrencyViewFields,
 } from './currencies';
+import {
+  accountInvestmentFields,
+  investmentTables,
+  transactionInvestmentFields,
+} from './investments';
 
 function f(type: string, opts?: Record<string, unknown>) {
   return { type, ...opts };
@@ -64,6 +69,7 @@ export const schema = {
     tombstone: f('boolean'),
     schedule: f('id', { ref: 'schedules' }),
     raw_synced_data: f('string'),
+    ...transactionInvestmentFields,
     // subtransactions is a special field added if the table has the
     // `splits: grouped` option
   },
@@ -90,6 +96,7 @@ export const schema = {
     bank_sync_status: f('string'),
     account_group_id: f('id', { ref: 'account_groups' }),
     ...accountCurrencyFields,
+    ...accountInvestmentFields,
   },
   account_groups: {
     id: f('id'),
@@ -98,6 +105,7 @@ export const schema = {
     tombstone: f('boolean'),
   },
   exchange_rates: exchangeRatesTable,
+  ...investmentTables,
   categories: {
     id: f('id'),
     name: f('string'),

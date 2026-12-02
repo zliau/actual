@@ -17,6 +17,7 @@ import { useSelectedItems } from '#hooks/useSelected';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
+import { getInvestmentActions } from './investmentActions';
 import { useTransferAmountsAction } from './useTransferAmountsAction';
 
 type TransactionRowContextMenuProps = {
@@ -238,8 +239,14 @@ export function useTransactionRowContextActions({
     },
   ];
 
+  const investmentActions = getInvestmentActions(t);
+
   useContextMenu({
     triggerRef: rowRef,
-    items: types.trans ? transactionActions : scheduleActions,
+    items: transaction.investment_type
+      ? investmentActions
+      : types.trans
+        ? transactionActions
+        : scheduleActions,
   });
 }
