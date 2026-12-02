@@ -13,6 +13,7 @@ export type Currency = {
 // the MAX_SAFE_NUMBER in util.ts.
 // When adding a currency, also update the translation map in
 // packages/desktop-client/src/components/settings/Currency.tsx for the translation.
+// Also add it to packages/desktop-client/src/hooks/useCurrencyOptions.ts.
 // Number formats and symbol placement based on CLDR (Common Locale Data Repository) /
 // LDML (Locale Data Markup Language) locale conventions and Intl.NumberFormat standards
 // References:
@@ -71,7 +72,7 @@ export const currencies: Currency[] = [
   { code: 'TWD', name: 'New Taiwan Dollar', symbol: 'NT$', decimalPlaces: 2, numberFormat: 'comma-dot', symbolFirst: true },
   { code: 'TZS', name: 'Tanzanian Shilling', symbol: 'TSh', decimalPlaces: 2, numberFormat: 'comma-dot', symbolFirst: true },
   { code: 'UAH', name: 'Ukrainian Hryvnia', symbol: '₴', decimalPlaces: 2, numberFormat: 'space-comma', symbolFirst: false },
-  { code: 'USD', name: 'US Dollar', symbol: '$', decimalPlaces: 2, numberFormat: 'comma-dot', symbolFirst: true },
+  { code: 'USD', name: 'US Dollar', symbol: 'US$', decimalPlaces: 2, numberFormat: 'comma-dot', symbolFirst: true },
   { code: 'UYU', name: 'Uruguayan Peso', symbol: '$U', decimalPlaces: 2, numberFormat: 'dot-comma', symbolFirst: true },
   { code: 'UZS', name: 'Uzbek Soum', symbol: 'UZS', decimalPlaces: 2, numberFormat: 'space-comma', symbolFirst: false },
   { code: 'ZAR', name: 'South African Rand', symbol: 'R', decimalPlaces: 2, numberFormat: 'space-comma', symbolFirst: true },
@@ -79,6 +80,10 @@ export const currencies: Currency[] = [
 
 export function getCurrency(code: string): Currency {
   return currencies.find(c => c.code === code) || currencies[0];
+}
+
+export function isCurrencyCode(code: string): boolean {
+  return code !== '' && currencies.some(c => c.code === code);
 }
 
 export function getDecimalPlaces(currencyCode: string): number {

@@ -113,7 +113,7 @@ function getSumAmountsByMonth(
   const rows = db.runQuery<{ month: number; category: string; amount: number }>(
     `SELECT t.category AS category,
             t.date / 100 AS month,
-            SUM(t.amount) AS amount
+            SUM(t.main_amount) AS amount
        FROM v_transactions_internal_alive t
        LEFT JOIN accounts a ON a.id = t.account
       WHERE t.date >= ${rangeStart} AND t.date <= ${rangeEnd}
@@ -176,7 +176,7 @@ export function createCategory(cat, sheetName, prevSheetName, start, end) {
     run: () => {
       // Making this sync is faster!
       const rows = db.runQuery<{ amount: number }>(
-        `SELECT SUM(amount) as amount FROM v_transactions_internal_alive t
+        `SELECT SUM(main_amount) as amount FROM v_transactions_internal_alive t
            LEFT JOIN accounts a ON a.id = t.account
          WHERE t.date >= ${start} AND t.date <= ${end}
            AND category = '${cat.id}' AND a.offbudget = 0`,
@@ -196,8 +196,24 @@ export function createCategory(cat, sheetName, prevSheetName, start, end) {
   }
 }
 
+function recomputeCategorySpending(months, rows) {
+  months.forEach(month => {
+    const sheetName = monthUtils.sheetForMonth(month);
+
+    rows.forEach(row => {
+      sheet
+        .get()
+        .recompute(resolveName(sheetName, 'sum-amount-' + row.category));
+    });
+  });
+}
+
 function handleAccountChange(months, oldValue, newValue) {
-  if (!oldValue || oldValue.offbudget !== newValue.offbudget) {
+  if (
+    !oldValue ||
+    oldValue.offbudget !== newValue.offbudget ||
+    oldValue.currency !== newValue.currency
+  ) {
     const rows = db.runQuery<Pick<db.DbTransaction, 'category'>>(
       `
         SELECT DISTINCT(category) as category FROM transactions
@@ -207,16 +223,20 @@ function handleAccountChange(months, oldValue, newValue) {
       true,
     );
 
-    months.forEach(month => {
-      const sheetName = monthUtils.sheetForMonth(month);
-
-      rows.forEach(row => {
-        sheet
-          .get()
-          .recompute(resolveName(sheetName, 'sum-amount-' + row.category));
-      });
-    });
+    recomputeCategorySpending(months, rows);
   }
+}
+
+// Amounts without an exchange rate stop counting, or start again, without
+// any transaction changing
+function handleMainCurrencyChange(months) {
+  const rows = db.runQuery<Pick<db.DbTransaction, 'category'>>(
+    'SELECT DISTINCT(category) as category FROM transactions',
+    [],
+    true,
+  );
+
+  recomputeCategorySpending(months, rows);
 }
 
 function handleTransactionChange(transaction, changedFields) {
@@ -224,6 +244,7 @@ function handleTransactionChange(transaction, changedFields) {
     (changedFields.has('date') ||
       changedFields.has('acct') ||
       changedFields.has('amount') ||
+      changedFields.has('converted_amount') ||
       changedFields.has('category') ||
       changedFields.has('tombstone') ||
       changedFields.has('isParent')) &&
@@ -340,6 +361,11 @@ export function triggerBudgetChanges(oldValues, newValues) {
           }
         } else if (table === 'accounts') {
           handleAccountChange(createdMonths, oldValue, newValue);
+        } else if (
+          table === 'preferences' &&
+          newValue.id === 'defaultCurrencyCode'
+        ) {
+          handleMainCurrencyChange(createdMonths);
         }
       });
     });

@@ -111,6 +111,10 @@ vi.mock('#redux', () => ({
   useDispatch: () => vi.fn(),
 }));
 
+vi.mock('#hooks/useMainCurrency', () => ({
+  useMainCurrency: () => null,
+}));
+
 vi.mock('#reports/mutations', () => ({
   useUpdateDashboardWidgetMutation: () => ({ mutate: vi.fn() }),
 }));

@@ -17,6 +17,8 @@ import { useSelectedItems } from '#hooks/useSelected';
 import { pushModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
+import { useTransferAmountsAction } from './useTransferAmountsAction';
+
 type TransactionRowContextMenuProps = {
   rowRef: RefObject<HTMLElement | null>;
   transaction: TransactionEntity;
@@ -56,6 +58,10 @@ export function useTransactionRowContextActions({
         : [transaction.id];
     return Array.from(new Set(ids));
   }, [transaction, selectedItems]);
+  const transferAmountsAction = useTransferAmountsAction(
+    transaction,
+    selectedIds.length,
+  );
 
   const scheduleIds = useMemo(() => {
     return selectedIds
@@ -186,6 +192,7 @@ export function useTransactionRowContextActions({
   ];
 
   const transactionActions: ContextMenuItem[] = [
+    transferAmountsAction,
     {
       name: 'duplicate',
       text: t('Duplicate'),

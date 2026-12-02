@@ -8,6 +8,7 @@ import * as monthUtils from '@actual-app/core/shared/months';
 import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useModalState } from '#hooks/useModalState';
 import { SheetNameProvider } from '#hooks/useSheetName';
+import { isCurrencyModal } from '#modals/currencyModals';
 import { closeModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
@@ -37,6 +38,7 @@ import { CoverModal } from './modals/CoverModal';
 import { CreateAccountModal } from './modals/CreateAccountModal';
 import { CreateEncryptionKeyModal } from './modals/CreateEncryptionKeyModal';
 import { CreateLocalAccountModal } from './modals/CreateLocalAccountModal';
+import { CurrencyModals } from './modals/CurrencyModals';
 import { EditUserAccess } from './modals/EditAccess';
 import { EditFieldModal } from './modals/EditFieldModal';
 import { EditRuleModal } from './modals/EditRuleModal';
@@ -118,6 +120,9 @@ export function Modals() {
     .map((modal, idx) => {
       const { name } = modal;
       const key = `${name}-${idx}`;
+      if (isCurrencyModal(modal)) {
+        return <CurrencyModals key={key} modal={modal} />;
+      }
       switch (name) {
         case 'goal-templates':
           return budgetId ? <GoalTemplateModal key={key} /> : null;

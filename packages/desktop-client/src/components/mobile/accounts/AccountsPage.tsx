@@ -27,6 +27,8 @@ import { css } from '@emotion/css';
 
 import { useMoveAccountMutation, useSyncAndDownloadMutation } from '#accounts';
 import { isAccountFailedSync } from '#accounts/syncStatus';
+import { AccountMainCurrencyBalance } from '#components/accounts/AccountMainCurrencyBalance';
+import { MissingExchangeRates } from '#components/accounts/MissingExchangeRates';
 import { makeAmountFullStyle } from '#components/budget/util';
 import { MOBILE_NAV_HEIGHT } from '#components/mobile/MobileNavTabs';
 import { PullToRefresh } from '#components/mobile/PullToRefresh';
@@ -34,6 +36,7 @@ import { MobilePageHeader, Page } from '#components/Page';
 import { CellValue, CellValueText } from '#components/spreadsheet/CellValue';
 import { useAccounts } from '#hooks/useAccounts';
 import { useLocalPref } from '#hooks/useLocalPref';
+import { getForeignCurrency, useMainCurrency } from '#hooks/useMainCurrency';
 import { useNavigate } from '#hooks/useNavigate';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { replaceModal } from '#modals/modalsSlice';
@@ -139,6 +142,7 @@ function AccountListItem({
   ...props
 }: AccountListItemProps) {
   const { value: account } = props;
+  const mainCurrency = useMainCurrency();
 
   if (!account) {
     return null;
@@ -203,22 +207,31 @@ function AccountListItem({
               {account.name}
             </TextOneLine>
           </View>
-          <CellValue binding={getBalanceQuery(account.id)} type="financial">
-            {props => (
-              <CellValueText<'account', 'balance'>
-                {...props}
-                style={{
-                  fontSize: 16,
-                  ...makeAmountFullStyle(props.value, {
-                    positiveColor: theme.numberPositive,
-                    negativeColor: theme.numberNegative,
-                    zeroColor: theme.numberNeutral,
-                  }),
-                }}
-                data-testid="account-balance"
-              />
-            )}
-          </CellValue>
+          <View style={{ alignItems: 'flex-end' }}>
+            <CellValue binding={getBalanceQuery(account.id)} type="financial">
+              {props => (
+                <CellValueText<'account', 'balance'>
+                  {...props}
+                  currency={
+                    getForeignCurrency(account, mainCurrency) ?? undefined
+                  }
+                  style={{
+                    fontSize: 16,
+                    ...makeAmountFullStyle(props.value, {
+                      positiveColor: theme.numberPositive,
+                      negativeColor: theme.numberNegative,
+                      zeroColor: theme.numberNeutral,
+                    }),
+                  }}
+                  data-testid="account-balance"
+                />
+              )}
+            </CellValue>
+            <AccountMainCurrencyBalance
+              account={account}
+              style={{ fontSize: 12, color: theme.pageTextSubdued }}
+            />
+          </View>
         </Button>
       )}
     </ListBoxItem>
@@ -356,6 +369,7 @@ function AllAccountList({
         <EmptyMessage onAddAccount={onAddAccount} />
       ) : (
         <PullToRefresh onRefresh={onSync}>
+          <MissingExchangeRates style={{ margin: '10px 8px 0' }} />
           <View
             aria-label={t('Account list')}
             style={{ paddingBottom: MOBILE_NAV_HEIGHT }}

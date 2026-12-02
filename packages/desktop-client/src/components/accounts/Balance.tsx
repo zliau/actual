@@ -19,20 +19,26 @@ import { PrivacyFilter } from '#components/PrivacyFilter';
 import { CellValue, CellValueText } from '#components/spreadsheet/CellValue';
 import { useCachedSchedules } from '#hooks/useCachedSchedules';
 import { useFormat } from '#hooks/useFormat';
+import { getForeignCurrency, useMainCurrency } from '#hooks/useMainCurrency';
 import { useSelectedItems } from '#hooks/useSelected';
 import { useSheetValue } from '#hooks/useSheetValue';
 import type { Binding } from '#spreadsheet';
+
+import { MainCurrencyBalance } from './MainCurrencyBalance';
+import { useScheduleAmountInMainCurrency } from './useScheduleAmountInMainCurrency';
 
 type DetailedBalanceProps = {
   name: string;
   balance: number;
   isExactBalance?: boolean;
+  currency?: string;
 };
 
-function DetailedBalance({
+export function DetailedBalance({
   name,
   balance,
   isExactBalance = true,
+  currency,
 }: DetailedBalanceProps) {
   const format = useFormat();
   return (
@@ -48,7 +54,7 @@ function DetailedBalance({
       <PrivacyFilter>
         <FinancialText style={{ fontWeight: 600 }}>
           {!isExactBalance && '~ '}
-          {format(balance, 'financial')}
+          {format(balance, 'financial', currency)}
         </FinancialText>
       </PrivacyFilter>
     </Text>
@@ -65,6 +71,8 @@ export function SelectedBalance({
   account,
 }: SelectedBalanceProps) {
   const { t } = useTranslation();
+  const mainCurrency = useMainCurrency();
+  const currency = getForeignCurrency(account, mainCurrency) ?? undefined;
 
   const name = `selected-balance-${[...selectedItems].join('-')}`;
 
@@ -85,12 +93,14 @@ export function SelectedBalance({
     query: q('transactions')
       .filter({ id: { $oneof: finalIds } })
       .options({ splits: 'all' })
-      .calculate({ $sum: '$amount' }),
+      // Across accounts, add up the amounts converted to the main currency
+      .calculate({ $sum: account ? '$amount' : '$main_amount' }),
   });
 
   let scheduleBalance = 0;
 
   const { isLoading, schedules = [] } = useCachedSchedules();
+  const getScheduleAmountInMainCurrency = useScheduleAmountInMainCurrency();
 
   if (isLoading) {
     return null;
@@ -108,7 +118,10 @@ export function SelectedBalance({
         isExactBalance = false;
       }
 
-      if (!account || account.id === schedule._account) {
+      if (!account) {
+        // Across accounts, add up the amounts converted to the main currency
+        scheduleBalance += getScheduleAmountInMainCurrency(schedule, id);
+      } else if (account.id === schedule._account) {
         scheduleBalance += getScheduledAmount(schedule._amount);
       } else {
         scheduleBalance -= getScheduledAmount(schedule._amount);
@@ -127,15 +140,17 @@ export function SelectedBalance({
       name={t('Selected balance:')}
       balance={balance}
       isExactBalance={isExactBalance}
+      currency={currency}
     />
   );
 }
 
 type FilteredBalanceProps = {
   filteredAmount?: number | null;
+  currency?: string;
 };
 
-function FilteredBalance({ filteredAmount }: FilteredBalanceProps) {
+function FilteredBalance({ filteredAmount, currency }: FilteredBalanceProps) {
   const { t } = useTranslation();
 
   return (
@@ -143,15 +158,17 @@ function FilteredBalance({ filteredAmount }: FilteredBalanceProps) {
       name={t('Filtered balance:')}
       balance={filteredAmount ?? 0}
       isExactBalance
+      currency={currency}
     />
   );
 }
 
 type MoreBalancesProps = {
   balanceQuery: { name: `balance-query-${string}`; query: Query };
+  currency?: string;
 };
 
-function MoreBalances({ balanceQuery }: MoreBalancesProps) {
+function MoreBalances({ balanceQuery, currency }: MoreBalancesProps) {
   const { t } = useTranslation();
 
   const cleared = useSheetValue<'balance', `balance-query-${string}-cleared`>({
@@ -169,8 +186,16 @@ function MoreBalances({ balanceQuery }: MoreBalancesProps) {
 
   return (
     <>
-      <DetailedBalance name={t('Cleared total:')} balance={cleared ?? 0} />
-      <DetailedBalance name={t('Uncleared total:')} balance={uncleared ?? 0} />
+      <DetailedBalance
+        name={t('Cleared total:')}
+        balance={cleared ?? 0}
+        currency={currency}
+      />
+      <DetailedBalance
+        name={t('Uncleared total:')}
+        balance={uncleared ?? 0}
+        currency={currency}
+      />
     </>
   );
 }
@@ -193,6 +218,8 @@ export function Balances({
   filteredAmount,
 }: BalancesProps) {
   const selectedItems = useSelectedItems();
+  const mainCurrency = useMainCurrency();
+  const currency = getForeignCurrency(account, mainCurrency) ?? undefined;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const isButtonHovered = useHover(buttonRef as RefObject<HTMLButtonElement>);
 
@@ -229,6 +256,7 @@ export function Balances({
           {props => (
             <CellValueText
               {...props}
+              currency={currency}
               style={{
                 fontSize: 22,
                 fontWeight: 400,
@@ -258,12 +286,20 @@ export function Balances({
         />
       </Button>
 
-      {showExtraBalances && <MoreBalances balanceQuery={balanceQuery} />}
+      {account && currency && mainCurrency && (
+        <MainCurrencyBalance account={account} mainCurrency={mainCurrency} />
+      )}
+
+      {showExtraBalances && (
+        <MoreBalances balanceQuery={balanceQuery} currency={currency} />
+      )}
 
       {selectedItems.size > 0 && (
         <SelectedBalance selectedItems={selectedItems} account={account} />
       )}
-      {isFiltered && <FilteredBalance filteredAmount={filteredAmount} />}
+      {isFiltered && (
+        <FilteredBalance filteredAmount={filteredAmount} currency={currency} />
+      )}
     </View>
   );
 }

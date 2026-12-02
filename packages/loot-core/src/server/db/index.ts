@@ -35,6 +35,11 @@ import type { TransactionEntity } from '#types/models';
 import type { WithRequired } from '#types/util';
 
 import {
+  withAccountCurrency,
+  withConvertedAmount,
+  withUpdatedConvertedAmount,
+} from './currencies';
+import {
   shoveSortOrders,
   shoveSortOrdersDescending,
   SORT_INCREMENT,
@@ -57,6 +62,7 @@ import type {
 } from './types';
 
 export * from './types';
+export * from './currencies';
 
 export { fromDateRepr, toDateRepr } from '#server/models';
 
@@ -759,7 +765,10 @@ export async function insertAccount(account) {
   // Don't pass a target in, it will default to appending at the end
   const { sort_order } = shoveSortOrders(accounts);
 
-  account = accountModel.validate({ ...account, sort_order });
+  account = accountModel.validate({
+    ...(await withAccountCurrency(account)),
+    sort_order,
+  });
   return insertWithUUID('accounts', account);
 }
 
@@ -916,10 +925,11 @@ export async function getTransactions(accountId: DbTransaction['acct']) {
 export function insertTransaction(
   transaction,
 ): Promise<TransactionEntity['id']> {
-  return insertWithSchema('transactions', transaction);
+  return insertWithSchema('transactions', withConvertedAmount(transaction));
 }
 
 export function updateTransaction(transaction) {
+  transaction = withUpdatedConvertedAmount(transaction);
   return updateWithSchema('transactions', transaction);
 }
 

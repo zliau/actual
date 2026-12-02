@@ -92,8 +92,10 @@ import { pagedQuery } from '#queries/pagedQuery';
 import type { PagedQuery } from '#queries/pagedQuery';
 import { useDispatch, useSelector } from '#redux';
 import type { AppDispatch } from '#redux/store';
+import { sumInMainCurrency } from '#spreadsheet/bindings';
 import { updateNewTransactions } from '#transactions/transactionsSlice';
 
+import { getCurrencyModal, useShowConverted } from './accountCurrencies';
 import { AccountEmptyMessage } from './AccountEmptyMessage';
 import { AccountHeader } from './Header';
 
@@ -230,6 +232,8 @@ type AccountInternalProps = {
   showReconciled: boolean;
   setShowReconciled: (newValue: boolean) => void;
   showGroup: boolean;
+  // Whether the view has accounts in another currency than the main one
+  showConverted: boolean;
   showExtraBalances?: boolean;
   setShowExtraBalances: (newValue: boolean) => void;
   transactionColumns: TransactionTableColumn[];
@@ -892,7 +896,9 @@ class AccountInternal extends PureComponent<
       | 'toggle-reconciled'
       | 'toggle-net-worth-chart'
       | 'manage-columns'
-      | 'account-group',
+      | 'account-group'
+      | 'account-currency'
+      | 'exchange-rates',
   ) => {
     const accountId = this.props.accountId!;
     const account = this.props.accounts.find(
@@ -941,6 +947,12 @@ class AccountInternal extends PureComponent<
               },
             },
           }),
+        );
+        break;
+      case 'account-currency':
+      case 'exchange-rates':
+        this.props.dispatch(
+          pushModal({ modal: getCurrencyModal(item, account) }),
         );
         break;
       case 'reopen':
@@ -994,7 +1006,8 @@ class AccountInternal extends PureComponent<
       .filter(
         column =>
           (column.id !== 'account' || this.showAccountColumn()) &&
-          (column.id !== 'balance' || this.canCalculateBalance()),
+          (column.id !== 'balance' || this.canCalculateBalance()) &&
+          (column.id !== 'converted' || this.props.showConverted),
       )
       .map(column => {
         // Balance and cleared visibility can be temporarily overridden in
@@ -1108,10 +1121,19 @@ class AccountInternal extends PureComponent<
     return account.name;
   }
 
+  // Views across several accounts total in the main currency
+  isSingleAccount() {
+    return this.props.accounts.some(
+      account => account.id === this.props.accountId,
+    );
+  }
+
   getBalanceQuery(id?: string) {
     return {
       name: `balance-query-${id}`,
-      query: this.makeRootTransactionsQuery().calculate({ $sum: '$amount' }),
+      query: this.makeRootTransactionsQuery().calculate(
+        this.isSingleAccount() ? { $sum: '$amount' } : sumInMainCurrency,
+      ),
     } as const;
   }
 
@@ -1121,7 +1143,9 @@ class AccountInternal extends PureComponent<
     }
 
     const { data: amount } = await aqlQuery(
-      this.paged.query.calculate({ $sum: '$amount' }),
+      this.paged.query.calculate({
+        $sum: this.isSingleAccount() ? '$amount' : '$main_amount',
+      }),
     );
     return amount;
   };
@@ -2025,6 +2049,7 @@ class AccountInternal extends PureComponent<
                   showReconciled={showReconciled}
                   showCleared={!!showCleared}
                   showGroup={this.props.showGroup}
+                  showConverted={this.props.showConverted}
                   showAccount={this.showAccountColumn()}
                   columnOrder={this.props.columnOrder}
                   allowReorder={
@@ -2147,6 +2172,7 @@ export function Account() {
   );
   const { data: accounts = [] } = useAccounts();
   const { data: payees = [] } = usePayees();
+  const showConverted = useShowConverted(accounts, params.id);
   const dateFormat = useDateFormat() || 'MM/dd/yyyy';
   const currencySymbol = useFormat().currency.symbol;
   const [hideFraction] = useSyncedPref('hideFraction');
@@ -2219,6 +2245,7 @@ export function Account() {
             showReconciled={String(hideReconciled) !== 'true'}
             setShowReconciled={val => setHideReconciled(String(!val))}
             showGroup={showGroup}
+            showConverted={showConverted}
             showExtraBalances={String(showExtraBalances) === 'true'}
             setShowExtraBalances={extraBalances =>
               setShowExtraBalances(String(extraBalances))

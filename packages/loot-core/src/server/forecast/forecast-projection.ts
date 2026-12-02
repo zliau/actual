@@ -192,20 +192,28 @@ function buildAccountForecastDataPoints(
   scheduleOccurrencesByDay: Record<string, ScheduleOccurrenceSummary[]>,
   forecastDays: string[],
 ): ForecastDataPoint[] {
-  let runningBalance = postedTransactions.startingBalance;
+  // Posted amounts are in the account's currency and valued together at its
+  // latest rate, like its current balance. Schedule amounts are already
+  // in the main currency.
+  let postedBalance = postedTransactions.startingBalance;
+  let scheduledBalance = 0;
+
+  const toMain = (amount: number) => Math.round(amount * account.latest_rate);
 
   return forecastDays.map(day => {
-    const txDelta = postedTransactions.txsByDay[day] || 0;
+    const postedBefore = toMain(postedBalance);
     const scheduleTxns = scheduleOccurrencesByDay[day] || [];
-    const scheduleDelta = scheduleTxns.reduce((sum, tx) => sum + tx.amount, 0);
-    runningBalance += txDelta + scheduleDelta;
+    postedBalance += postedTransactions.txsByDay[day] || 0;
+    scheduledBalance += scheduleTxns.reduce((sum, tx) => sum + tx.amount, 0);
+    const postedAfter = toMain(postedBalance);
 
     return {
       date: day,
-      balance: runningBalance,
+      balance: postedAfter + scheduledBalance,
       accountId: account.id,
       accountName: account.name,
-      recordedAmount: txDelta,
+      // In the main currency, so it adds up with the balance
+      recordedAmount: postedAfter - postedBefore,
       transactions: scheduleTxns,
     };
   });

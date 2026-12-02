@@ -47,6 +47,7 @@ import { useDateFormat } from '#hooks/useDateFormat';
 import { useFeatureFlag } from '#hooks/useFeatureFlag';
 import { useLocale } from '#hooks/useLocale';
 import { useLocalPref } from '#hooks/useLocalPref';
+import { getForeignCurrency, useMainCurrency } from '#hooks/useMainCurrency';
 import { useSplitsExpanded } from '#hooks/useSplitsExpanded';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
@@ -185,6 +186,7 @@ export function AccountHeader({
   onMergeTransactions,
 }: AccountHeaderProps) {
   const { t } = useTranslation();
+  const mainCurrency = useMainCurrency();
 
   const [reconcileOpen, setReconcileOpen] = useState(false);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -582,6 +584,7 @@ export function AccountHeader({
         <ReconcilingMessage
           targetBalance={reconcileAmount}
           accountId={account.id}
+          currency={getForeignCurrency(account, mainCurrency) ?? undefined}
           onDone={onDoneReconciling}
           onExit={onExitReconciling}
           onCreateTransaction={onCreateReconciliationTransaction}
@@ -743,7 +746,9 @@ type AccountMenuProps = {
       | 'toggle-reconciled'
       | 'toggle-net-worth-chart'
       | 'manage-columns'
-      | 'account-group',
+      | 'account-group'
+      | 'account-currency'
+      | 'exchange-rates',
   ) => void;
 };
 
@@ -758,6 +763,7 @@ function AccountMenu({
   const { t } = useTranslation();
   const syncServerStatus = useSyncServerStatus();
   const newSidebarUIEnabled = useFeatureFlag('newSidebarUI');
+  const mainCurrency = useMainCurrency();
 
   return (
     <Menu
@@ -789,6 +795,22 @@ function AccountMenu({
               {
                 name: 'account-group',
                 text: t('Set account group'),
+              } as const,
+            ]
+          : []),
+        ...(mainCurrency
+          ? [
+              {
+                name: 'account-currency',
+                text: t('Change currency'),
+              } as const,
+            ]
+          : []),
+        ...(getForeignCurrency(account, mainCurrency)
+          ? [
+              {
+                name: 'exchange-rates',
+                text: t('Exchange rates'),
               } as const,
             ]
           : []),

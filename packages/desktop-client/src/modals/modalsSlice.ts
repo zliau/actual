@@ -30,6 +30,8 @@ import type { TransactionTableColumn } from '#components/transactions/table/colu
 import { createAppAsyncThunk } from '#redux';
 import { signOut } from '#users/usersSlice';
 
+import type { CurrencyModal } from './currencyModals';
+
 const sliceName = 'modals';
 
 export type ConfirmTransactionEditReason =
@@ -42,6 +44,7 @@ export type ConfirmTransactionEditReason =
   | 'deleteReconciled';
 
 export type Modal =
+  | CurrencyModal
   | {
       name: 'api-key';
       options: { fileId: string; apiKey?: ApiKey; onChange: () => void };

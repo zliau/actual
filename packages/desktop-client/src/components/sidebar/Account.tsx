@@ -21,6 +21,7 @@ import type { AccountEntity } from '@actual-app/core/types/models';
 import { css, cx } from '@emotion/css';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
+import { AccountMainCurrencyBalance } from '#components/accounts/AccountMainCurrencyBalance';
 import { BalanceHistoryGraph } from '#components/accounts/BalanceHistoryGraph';
 import { Link } from '#components/common/Link';
 import { Notes } from '#components/Notes';
@@ -30,6 +31,7 @@ import { CellValue } from '#components/spreadsheet/CellValue';
 import { useContextMenu } from '#hooks/useContextMenu';
 import { useDragRef } from '#hooks/useDragRef';
 import { useIsTestEnv } from '#hooks/useIsTestEnv';
+import { getForeignCurrency, useMainCurrency } from '#hooks/useMainCurrency';
 import { useNotes } from '#hooks/useNotes';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import { openAccountCloseModal } from '#modals/modalsSlice';
@@ -124,7 +126,14 @@ export function Account<FieldName extends SheetFields<'account'>>({
   const reopenAccount = useReopenAccountMutation();
   const updateAccount = useUpdateAccountMutation();
 
-  const balanceCell = <CellValue binding={query} type="financial" />;
+  const mainCurrency = useMainCurrency();
+  const balanceCell = (
+    <CellValue
+      binding={query}
+      type="financial"
+      currency={getForeignCurrency(account, mainCurrency) ?? undefined}
+    />
+  );
 
   const isContextMenuOpen = useSelector(state =>
     state.contextMenu.items.some(
@@ -266,6 +275,18 @@ export function Account<FieldName extends SheetFields<'account'>>({
                 )
               }
             />
+            {account && (
+              <View style={{ alignItems: 'flex-end' }}>
+                <AccountMainCurrencyBalance
+                  account={account}
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 400,
+                    color: theme.sidebarTextSubdued,
+                  }}
+                />
+              </View>
+            )}
           </Link>
         </View>
       </View>

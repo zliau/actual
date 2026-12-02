@@ -64,7 +64,6 @@ import {
 } from '@actual-app/core/shared/transactions';
 import {
   amountToCurrency,
-  currencyToAmount,
   integerToCurrency,
   titleFirst,
 } from '@actual-app/core/shared/util';
@@ -108,6 +107,7 @@ import type {
   TableNavigator,
   TableProps,
 } from '#components/table';
+import { useAccountAmountFormat } from '#hooks/useAccountAmountFormat';
 import {
   SchedulesProvider,
   useCachedSchedules,
@@ -125,6 +125,7 @@ import type {
   OnDropCallback,
 } from '#hooks/useDragDrop';
 import { useLocalPref } from '#hooks/useLocalPref';
+import { useHasForeignAccounts } from '#hooks/useMainCurrency';
 import { useMergedRefs } from '#hooks/useMergedRefs';
 import { usePrevious } from '#hooks/usePrevious';
 import { useProperFocus } from '#hooks/useProperFocus';
@@ -146,6 +147,11 @@ import {
   isFutureTransaction,
 } from '#util/schedule-actions';
 
+import {
+  ConvertedAmountCell,
+  getConvertedColumnHeader,
+  useAmountCellFormat,
+} from './ConvertedAmountCell';
 import {
   isTransactionTableColumnAvailableInChildRows,
   isTransactionTableColumnDisplayOnly,
@@ -172,11 +178,13 @@ import { useTransactionRowContextActions } from './useTransactionRowContextActio
 type AmountColumnWidths = {
   amount: number; // Applies to both debit and credit columns
   balance: number;
+  converted: number;
 };
 
 export const DEFAULT_AMOUNT_COLUMN_WIDTHS: AmountColumnWidths = {
   amount: 100,
   balance: 103,
+  converted: 100,
 };
 
 // Tabular numerals (styles.tnum) make every digit glyph the same width, so a
@@ -184,6 +192,8 @@ export const DEFAULT_AMOUNT_COLUMN_WIDTHS: AmountColumnWidths = {
 // formatted amount. This would need to be adjusted with the font size.
 const AMOUNT_COLUMN_CHAR_WIDTH = 7;
 const AMOUNT_COLUMN_PADDING = 16;
+// Room for a currency symbol, up to three letters like CHF and a space
+const AMOUNT_COLUMN_SYMBOL_CHARS = 4;
 
 function measureAmountColumnWidth(values: string[], minWidth: number) {
   const maxChars = values.reduce(
@@ -201,13 +211,22 @@ function measureAmountColumnWidth(values: string[], minWidth: number) {
 export function useAmountColumnWidths(
   transactions: TransactionEntity[],
   balances: Record<TransactionEntity['id'], IntegerAmount> | null,
+  showCurrencySymbols = false,
 ): AmountColumnWidths {
-  const debitCreditValues = transactions.map(t =>
-    integerToCurrency(Math.abs(t.amount ?? 0)),
+  const symbolRoom = showCurrencySymbols ? AMOUNT_COLUMN_SYMBOL_CHARS : 0;
+  const debitCreditValues = transactions.map(
+    t => integerToCurrency(Math.abs(t.amount ?? 0)) + ' '.repeat(symbolRoom),
   );
   const balanceValues = balances
-    ? Object.values(balances).map(balance => integerToCurrency(balance))
+    ? Object.values(balances).map(
+        balance => integerToCurrency(balance) + ' '.repeat(symbolRoom),
+      )
     : [];
+  const convertedValues = transactions.map(
+    t =>
+      integerToCurrency(t.converted_amount ?? t.amount ?? 0) +
+      ' '.repeat(AMOUNT_COLUMN_SYMBOL_CHARS),
+  );
 
   return {
     amount: measureAmountColumnWidth(
@@ -217,6 +236,10 @@ export function useAmountColumnWidths(
     balance: measureAmountColumnWidth(
       balanceValues,
       DEFAULT_AMOUNT_COLUMN_WIDTHS.balance,
+    ),
+    converted: measureAmountColumnWidth(
+      convertedValues,
+      DEFAULT_AMOUNT_COLUMN_WIDTHS.converted,
     ),
   };
 }
@@ -320,6 +343,10 @@ const TransactionHeader = memo(
         marginRight: -5,
         sortDirection: 'desc',
       },
+      converted: getConvertedColumnHeader(
+        columnLabels.converted,
+        amountColumnWidths.converted,
+      ),
       balance: {
         value: t('Balance'),
         width: amountColumnWidths.balance,
@@ -1059,6 +1086,8 @@ type TransactionProps = {
   onDrop?: OnDropCallback;
   index: number;
   amountColumnWidths: AmountColumnWidths;
+  // Budgets with accounts in other currencies show which one each amount is in
+  showCurrencySymbols?: boolean;
 };
 
 const Transaction = memo(function Transaction({
@@ -1120,6 +1149,7 @@ const Transaction = memo(function Transaction({
   onDrop,
   index,
   amountColumnWidths,
+  showCurrencySymbols = false,
 }: TransactionProps) {
   const { t } = useTranslation();
 
@@ -1379,6 +1409,11 @@ const Transaction = memo(function Transaction({
   const payee =
     (payees && payeeId && getPayeesById(payees)[payeeId]) || undefined;
   const account = accounts && accountId && getAccountsById(accounts)[accountId];
+  const formatAccountAmount = useAccountAmountFormat(account || undefined);
+  const formatAmountCell = useAmountCellFormat(
+    account || undefined,
+    showCurrencySymbols,
+  );
 
   const isChild = transaction.is_child;
   const transferAcct =
@@ -2012,10 +2047,7 @@ const Transaction = memo(function Transaction({
             exposed={focusedField === 'debit'}
             focused={focusedField === 'debit'}
             value={debit === '' && credit === '' ? amountToCurrency(0) : debit}
-            formatter={value =>
-              // reformat value so since we might have kept decimals
-              value ? amountToCurrency(currencyToAmount(value) || 0) : ''
-            }
+            formatter={formatAmountCell}
             valueStyle={valueStyle}
             textAlign="right"
             title={debit}
@@ -2047,10 +2079,7 @@ const Transaction = memo(function Transaction({
             exposed={focusedField === 'credit'}
             focused={focusedField === 'credit'}
             value={credit}
-            formatter={value =>
-              // reformat value so since we might have kept decimals
-              value ? amountToCurrency(currencyToAmount(value) || 0) : ''
-            }
+            formatter={formatAmountCell}
             valueStyle={valueStyle}
             textAlign="right"
             title={credit}
@@ -2070,6 +2099,16 @@ const Transaction = memo(function Transaction({
             }}
           />
         );
+      case 'converted':
+        return (
+          <ConvertedAmountCell
+            key={columnId}
+            transaction={originalTransaction}
+            account={account || undefined}
+            width={amountColumnWidths.converted}
+            style={amountStyle}
+          />
+        );
       case 'balance':
         return (
           <Cell
@@ -2079,7 +2118,7 @@ const Transaction = memo(function Transaction({
             value={
               runningBalance == null || isChild || isTemporaryId(id)
                 ? ''
-                : integerToCurrency(runningBalance)
+                : formatAccountAmount(runningBalance)
             }
             valueStyle={{
               color:
@@ -2261,7 +2300,7 @@ const Transaction = memo(function Transaction({
                 textAlign: 'right',
               }}
             >
-              {integerToCurrency(amount)}
+              {formatAccountAmount(amount)}
             </Text>
           </View>
         )}
@@ -2383,6 +2422,7 @@ function NotesCell({
 type TransactionErrorProps = {
   error: NonNullable<TransactionEntity['error']>;
   isDeposit: boolean;
+  account?: AccountEntity;
   onAddSplit: () => void;
   onDistributeRemainder: () => void;
   style?: CSSProperties;
@@ -2391,10 +2431,13 @@ type TransactionErrorProps = {
 function TransactionError({
   error,
   isDeposit,
+  account,
   onAddSplit,
   onDistributeRemainder,
   style,
 }: TransactionErrorProps) {
+  const formatAccountAmount = useAccountAmountFormat(account);
+
   switch (error.type) {
     case 'SplitTransactionError':
       if (error.version === 1) {
@@ -2412,7 +2455,7 @@ function TransactionError({
             <Text style={{ whiteSpace: 'nowrap' }}>
               <Trans>Amount left:</Trans>{' '}
               <Text style={{ fontWeight: 500 }}>
-                {integerToCurrency(
+                {formatAccountAmount(
                   isDeposit ? error.difference : -error.difference,
                 )}
               </Text>
@@ -2615,6 +2658,7 @@ function NewTransaction({
           <TransactionError
             error={error}
             isDeposit={isDeposit}
+            account={accounts.find(a => a.id === transactions[0].account)}
             onAddSplit={() => onAddSplit(transactions[0].id)}
             onDistributeRemainder={() =>
               onDistributeRemainder(transactions[0].id)
@@ -2790,9 +2834,11 @@ function TransactionTableInner({
     [props.transactions, props.showReconciled],
   );
 
+  const showCurrencySymbols = useHasForeignAccounts();
   const amountColumnWidths = useAmountColumnWidths(
     transactionsToRender,
     props.balances,
+    showCurrencySymbols,
   );
 
   const renderRow: TableProps<TransactionEntity>['renderItem'] = ({
@@ -2895,6 +2941,7 @@ function TransactionTableInner({
         showZeroInDeposit={isChildDeposit}
         balance={balances?.[trans.id] ?? 0}
         amountColumnWidths={amountColumnWidths}
+        showCurrencySymbols={showCurrencySymbols}
         focusedField={editing ? tableNavigator.focusedField : undefined}
         accounts={accounts}
         categoryGroups={categoryGroups}
@@ -2923,6 +2970,7 @@ function TransactionTableInner({
             <TransactionError
               error={error}
               isDeposit={!!isChildDeposit}
+              account={accounts.find(a => a.id === trans.account)}
               onAddSplit={() => props.onAddSplit(trans.id)}
               onDistributeRemainder={() =>
                 props.onDistributeRemainder(trans.id)
@@ -3074,6 +3122,9 @@ export type TransactionTableProps = {
   showAccount: boolean;
   showCategory: boolean;
   showGroup?: boolean;
+  // Whether the converted column is available: it is only shown in views
+  // with accounts in another currency than the main one
+  showConverted?: boolean;
   // The full set of columns the user wants visible, in display order. When
   // provided, columns are rendered in this order; the show* flags above
   // still control the availability of the account/category/group/balance/
@@ -3158,6 +3209,7 @@ export const TransactionTable = forwardRef(
       showGroup,
       showBalances,
       showCleared,
+      showConverted,
     } = props;
     const visibleColumns = useMemo(
       () =>
@@ -3173,6 +3225,8 @@ export const TransactionTable = forwardRef(
               return showBalances;
             case 'cleared':
               return showCleared;
+            case 'converted':
+              return !!showConverted;
             default:
               return true;
           }
@@ -3184,6 +3238,7 @@ export const TransactionTable = forwardRef(
         showGroup,
         showBalances,
         showCleared,
+        showConverted,
       ],
     );
     const [prevIsAdding, setPrevIsAdding] = useState(false);

@@ -15,7 +15,9 @@ import { css } from '@emotion/css';
 
 import { useReopenAccountMutation, useUpdateAccountMutation } from '#accounts';
 import { isAccountFailedSync } from '#accounts/syncStatus';
+import { AccountMainCurrencyBalance } from '#components/accounts/AccountMainCurrencyBalance';
 import { useContextMenu } from '#hooks/useContextMenu';
+import { getForeignCurrency, useMainCurrency } from '#hooks/useMainCurrency';
 import { useUpdatedAccounts } from '#hooks/useUpdatedAccounts';
 import { openAccountCloseModal, pushModal } from '#modals/modalsSlice';
 import { useDispatch, useSelector } from '#redux';
@@ -46,6 +48,7 @@ export function AccountRow({
   const location = useLocation();
   const syncingAccountIds = useSelector(state => state.account.accountsSyncing);
   const updatedAccounts = useUpdatedAccounts();
+  const mainCurrency = useMainCurrency();
   const isUpdated = !isClosed && updatedAccounts.includes(account.id);
   const [isEditing, setIsEditing] = useTreeItemEditing(
     treeKeys.account(account.id),
@@ -197,10 +200,10 @@ export function AccountRow({
                 </Text>
               )}
               <Text style={styles.visuallyHidden}>{statusLabel}</Text>
-              <SidebarBalance
-                binding={bindings.accountBalance(account.id)}
+              <View
                 style={{
-                  fontSize: 12,
+                  alignItems: 'flex-end',
+                  marginLeft: spacing.xs,
                   color:
                     isClosed ||
                     isUpdated ||
@@ -209,9 +212,27 @@ export function AccountRow({
                     isFocusVisible
                       ? 'inherit'
                       : theme.sidebarItemTextSubdued,
-                  marginLeft: spacing.xs,
                 }}
-              />
+              >
+                <SidebarBalance
+                  binding={bindings.accountBalance(account.id)}
+                  currency={
+                    getForeignCurrency(account, mainCurrency) ?? undefined
+                  }
+                  style={{ fontSize: 12, color: 'inherit' }}
+                />
+                <AccountMainCurrencyBalance
+                  account={account}
+                  // Dimmed rather than a fixed grey, so it follows the row's
+                  // selected and updated colours
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 'normal',
+                    color: 'inherit',
+                    opacity: 0.7,
+                  }}
+                />
+              </View>
               <DragHandle />
             </View>
           </AccountHoverCard>

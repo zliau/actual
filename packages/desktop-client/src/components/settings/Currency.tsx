@@ -9,6 +9,7 @@ import { css } from '@emotion/css';
 import { Checkbox } from '#components/forms';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 
+import { ExchangeRatesSetting } from './ExchangeRatesSetting';
 import { SettingsGroup } from './SettingsGroup';
 import { SettingsRow } from './SettingsRow';
 
@@ -188,6 +189,7 @@ export function CurrencySettings() {
           }
         />
       )}
+      <ExchangeRatesSetting currencyCode={selectedCurrencyCode} />
     </SettingsGroup>
   );
 }

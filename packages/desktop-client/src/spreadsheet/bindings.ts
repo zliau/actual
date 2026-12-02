@@ -20,6 +20,12 @@ const categoryParametrizedField = parametrizedField<'category'>();
 const envelopeParametrizedField = parametrizedField<'envelope-budget'>();
 const trackingParametrizedField = parametrizedField<'tracking-budget'>();
 
+// Sums transaction amounts across accounts in the main currency, valuing
+// accounts in other currencies at their latest exchange rate
+export const sumInMainCurrency = {
+  $round: { $sum: { $mul: ['$amount', '$account.latest_rate'] } },
+};
+
 export function accountBalance(accountId: AccountEntity['id']) {
   return {
     name: accountParametrizedField('balance')(accountId),
@@ -28,6 +34,16 @@ export function accountBalance(accountId: AccountEntity['id']) {
       .options({ splits: 'none' })
       .calculate({ $sum: '$amount' }),
   } satisfies Binding<'account', 'balance'>;
+}
+
+export function accountBalanceInMainCurrency(accountId: AccountEntity['id']) {
+  return {
+    name: accountParametrizedField('balanceInMainCurrency')(accountId),
+    query: q('transactions')
+      .filter({ account: accountId })
+      .options({ splits: 'none' })
+      .calculate(sumInMainCurrency),
+  } satisfies Binding<'account', 'balanceInMainCurrency'>;
 }
 
 export function accountBalanceCleared(accountId: AccountEntity['id']) {
@@ -54,7 +70,7 @@ export function allAccountBalance() {
   return {
     query: q('transactions')
       .filter({ 'account.closed': false })
-      .calculate({ $sum: '$amount' }),
+      .calculate(sumInMainCurrency),
     name: 'accounts-balance',
   } satisfies Binding<'account', 'accounts-balance'>;
 }
@@ -64,7 +80,7 @@ export function onBudgetAccountBalance() {
     name: `onbudget-accounts-balance`,
     query: q('transactions')
       .filter({ 'account.offbudget': false, 'account.closed': false })
-      .calculate({ $sum: '$amount' }),
+      .calculate(sumInMainCurrency),
   } satisfies Binding<'account', 'onbudget-accounts-balance'>;
 }
 
@@ -73,7 +89,7 @@ export function offBudgetAccountBalance() {
     name: `offbudget-accounts-balance`,
     query: q('transactions')
       .filter({ 'account.offbudget': true, 'account.closed': false })
-      .calculate({ $sum: '$amount' }),
+      .calculate(sumInMainCurrency),
   } satisfies Binding<'account', 'offbudget-accounts-balance'>;
 }
 
@@ -82,7 +98,7 @@ export function closedAccountBalance() {
     name: `closed-accounts-balance`,
     query: q('transactions')
       .filter({ 'account.closed': true })
-      .calculate({ $sum: '$amount' }),
+      .calculate(sumInMainCurrency),
   } satisfies Binding<'account', 'closed-accounts-balance'>;
 }
 
@@ -99,7 +115,7 @@ export function accountGroupBalance(
         'account.closed': false,
       })
       .options({ splits: 'none' })
-      .calculate({ $sum: '$amount' }),
+      .calculate(sumInMainCurrency),
   } satisfies Binding<'account', `account-group-balance-${string}`>;
 }
 
@@ -115,7 +131,7 @@ export function categoryBalance(
         date: { $transform: '$month', $eq: month },
       })
       .options({ splits: 'inline' })
-      .calculate({ $sum: '$amount' }),
+      .calculate({ $sum: '$main_amount' }),
   } satisfies Binding<'category', 'balance'>;
 }
 
@@ -132,7 +148,7 @@ export function categoryBalanceCleared(
         cleared: true,
       })
       .options({ splits: 'inline' })
-      .calculate({ $sum: '$amount' }),
+      .calculate({ $sum: '$main_amount' }),
   } satisfies Binding<'category', 'balanceCleared'>;
 }
 
@@ -149,14 +165,14 @@ export function categoryBalanceUncleared(
         cleared: false,
       })
       .options({ splits: 'inline' })
-      .calculate({ $sum: '$amount' }),
+      .calculate({ $sum: '$main_amount' }),
   } satisfies Binding<'category', 'balanceUncleared'>;
 }
 
 export function uncategorizedBalance<SheetName extends SheetNames>() {
   return {
     name: 'uncategorized-balance',
-    query: uncategorizedTransactions().calculate({ $sum: '$amount' }),
+    query: uncategorizedTransactions().calculate({ $sum: '$main_amount' }),
   } satisfies Binding<SheetName, 'uncategorized-balance'>;
 }
 

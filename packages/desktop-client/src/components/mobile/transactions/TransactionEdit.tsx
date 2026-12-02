@@ -55,7 +55,6 @@ import {
   getChangedValues,
   groupById,
   integerToAmount,
-  integerToCurrency,
   titleFirst,
 } from '@actual-app/core/shared/util';
 import type {
@@ -91,6 +90,8 @@ import {
   shouldApplyRuleChange,
   trackClearedField,
 } from '#components/transactions/table/utils';
+import { useAccount } from '#hooks/useAccount';
+import { useAccountAmountFormat } from '#hooks/useAccountAmountFormat';
 import { useAccounts } from '#hooks/useAccounts';
 import { useCategories } from '#hooks/useCategories';
 import { useDateFormat } from '#hooks/useDateFormat';
@@ -120,6 +121,11 @@ import {
 
 import { AmountInput } from './AmountInput';
 import { SplitAmountInput } from './SplitAmountInput';
+import {
+  TransactionAmountDetails,
+  useAmountTitle,
+} from './TransactionAmountDetails';
+import { useOnTransferAmountsSaved } from './useOnTransferAmountsSaved';
 
 function getFieldName(transactionId: TransactionEntity['id'], field: string) {
   return `${field}-${transactionId}`;
@@ -266,6 +272,8 @@ function Footer({
   isFuture,
 }: FooterProps) {
   const [transaction, ...childTransactions] = transactions;
+  const account = useAccount(transaction.account || '');
+  const formatAmount = useAccountAmountFormat(account);
   const emptySplitTransaction = childTransactions.find(t => t.amount === 0);
   const onClickRemainingSplit = () => {
     if (childTransactions.length === 0) {
@@ -329,7 +337,7 @@ function Footer({
               <Trans>
                 Add new split -{' '}
                 {{
-                  amount: integerToCurrency(
+                  amount: formatAmount(
                     transaction.amount > 0
                       ? transaction.error.difference
                       : -transaction.error.difference,
@@ -341,7 +349,7 @@ function Footer({
               <Trans>
                 Amount left:{' '}
                 {{
-                  amount: integerToCurrency(
+                  amount: formatAmount(
                     transaction.amount > 0
                       ? transaction.error.difference
                       : -transaction.error.difference,
@@ -629,6 +637,7 @@ type TransactionEditInnerProps = {
   onSelectNearestPayee?: () => void;
   onRequestLocation?: () => void;
   nearestPayee?: PayeeEntity | null;
+  onTransferAmountsSaved: () => void;
 };
 
 const TransactionEditInner = memo<TransactionEditInnerProps>(
@@ -649,6 +658,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
     onSelectNearestPayee,
     onRequestLocation,
     nearestPayee,
+    onTransferAmountsSaved,
   }) {
     const { t } = useTranslation();
     const navigate = useNavigate();
@@ -1185,6 +1195,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
     );
 
     const account = getAccount(transaction);
+    const amountTitle = useAmountTitle(account);
     const isOffBudget = account ? !!account.offbudget : false;
     const title = getPrettyPayee({
       t,
@@ -1243,7 +1254,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
               alignItems: 'center',
             }}
           >
-            <FieldLabel title={t('Amount')} flush style={{ marginBottom: 0 }} />
+            <FieldLabel title={amountTitle} flush style={{ marginBottom: 0 }} />
             <AmountInput
               value={transaction.amount}
               negate
@@ -1259,6 +1270,13 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
               onBlur={() => onClearActiveEdit()}
               onChange={onTotalAmountUpdate}
               variant="large"
+            />
+            <TransactionAmountDetails
+              transaction={unserializedTransactions[0]}
+              account={account}
+              transferAccount={getTransferAccount(transaction)}
+              isAdding={isAdding}
+              onTransferAmountsSaved={onTransferAmountsSaved}
             />
           </View>
 
@@ -1414,6 +1432,7 @@ const TransactionEditInner = memo<TransactionEditInnerProps>(
               keyboardHeader={
                 <FillRemainingButton
                   remaining={remaining}
+                  account={account}
                   onPress={() => {
                     void onUpdateInner(
                       childTrans,
@@ -1685,6 +1704,12 @@ function TransactionEditUnconnected({
       unmounted = true;
     };
   }, [transactionId]);
+
+  const onTransferAmountsSaved = useOnTransferAmountsSaved(
+    transactionId,
+    setTransactions,
+    setFetchedTransactions,
+  );
 
   useEffect(() => {
     if (!isLocationGranted) {
@@ -2140,6 +2165,7 @@ function TransactionEditUnconnected({
         onSaveLocation={onSaveLocation}
         onSelectNearestPayee={onSelectNearestPayee}
         nearestPayee={isLocationGranted ? nearestPayee : null}
+        onTransferAmountsSaved={onTransferAmountsSaved}
         onRequestLocation={shouldPromptLocation ? requestPermission : undefined}
       />
     </View>
@@ -2170,11 +2196,15 @@ export const TransactionEdit = () => {
 
 function FillRemainingButton({
   remaining,
+  account,
   onPress,
 }: {
   readonly remaining: number;
+  readonly account: AccountEntity | undefined;
   readonly onPress: () => void;
 }) {
+  const formatAmount = useAccountAmountFormat(account);
+
   return (
     <Button
       variant="primary"
@@ -2192,7 +2222,7 @@ function FillRemainingButton({
         <Trans>
           Use remaining:{' '}
           {{
-            amount: integerToCurrency(Math.abs(remaining)),
+            amount: formatAmount(Math.abs(remaining)),
           }}
         </Trans>
       </Text>

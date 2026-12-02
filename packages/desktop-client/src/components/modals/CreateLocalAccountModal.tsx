@@ -39,6 +39,8 @@ import { useSyncServerStatus } from '#hooks/useSyncServerStatus';
 import { closeModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
+import { AccountCurrencyField } from './AccountCurrencyField';
+
 export function CreateLocalAccountModal() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -51,6 +53,8 @@ export function CreateLocalAccountModal() {
   const { isNarrowWidth } = useResponsive();
   const isCalculatorEnabled =
     useFeatureFlag('mobileCalculator') && isNarrowWidth;
+  // An empty code is the main currency
+  const [currency, setCurrency] = useState('');
 
   const [nameError, setNameError] = useState(null);
   const [balanceError, setBalanceError] = useState(false);
@@ -83,6 +87,7 @@ export function CreateLocalAccountModal() {
           name,
           balance: toRelaxedNumber(balance),
           offBudget: offbudget,
+          currency: currency || null,
         },
         {
           onSuccess: id => {
@@ -159,6 +164,8 @@ export function CreateLocalAccountModal() {
                   {nameError}
                 </FormError>
               )}
+
+              <AccountCurrencyField value={currency} onChange={setCurrency} />
 
               <View
                 style={{

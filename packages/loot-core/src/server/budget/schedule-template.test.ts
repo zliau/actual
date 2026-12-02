@@ -42,6 +42,7 @@ type RuleSpec = {
   frequency: 'monthly' | 'yearly' | 'weekly' | 'daily';
   interval?: number;
   actions?: ConstructorParameters<typeof Rule>[0]['actions'];
+  account?: string;
 };
 
 function makeRule({
@@ -51,6 +52,7 @@ function makeRule({
   frequency,
   interval = 1,
   actions = [],
+  account,
 }: RuleSpec): Rule {
   return new Rule({
     id,
@@ -74,6 +76,9 @@ function makeRule({
         type: 'date',
       },
       { op: 'is', field: 'amount', value: amount, type: 'number' },
+      ...(account
+        ? [{ op: 'is', field: 'account', value: account, type: 'id' } as const]
+        : []),
     ],
     actions,
   });
@@ -845,6 +850,53 @@ describe('runScheduleForecast', () => {
     // only the smooth monthly schedule contributes.
     expect(result.to_budget).toBe(10000);
     expect(result.perScheduleMonthly.get(template_lines[1])).toBe(10000);
+  });
+
+  describe('schedules in accounts in another currency', () => {
+    const template_lines = [
+      {
+        type: 'schedule',
+        name: 'Test Schedule',
+        priority: 0,
+        directive: 'template',
+      } as const,
+    ];
+    const run = () =>
+      runScheduleForecast(template_lines, '2024-08-01', 0, 0, defaultCategory);
+
+    beforeEach(() => {
+      vi.mocked(db.getAccounts).mockResolvedValue([
+        { id: 'us', currency: 'USD' },
+      ] as Awaited<ReturnType<typeof db.getAccounts>>);
+      vi.mocked(db.getMainCurrency).mockResolvedValue('EUR');
+      mockSingleSchedule({
+        start: '2024-08-01',
+        amount: -10000,
+        frequency: 'monthly',
+        account: 'us',
+      });
+    });
+
+    it('budgets the amount in the main currency', async () => {
+      vi.mocked(db.getExchangeRate).mockResolvedValue(0.9);
+
+      const result = await run();
+
+      expect(db.getExchangeRate).toHaveBeenCalledWith(
+        'USD',
+        'EUR',
+        '2024-08-01',
+      );
+      expect(result.to_budget).toBe(9000);
+    });
+
+    it('reports a schedule without an exchange rate', async () => {
+      vi.mocked(db.getExchangeRate).mockResolvedValue(null);
+
+      await expect(run()).rejects.toThrow(
+        'Schedule Test Schedule has no exchange rate from USD to EUR.',
+      );
+    });
   });
 
   it('does not fund a full-flag bill due this month twice', async () => {

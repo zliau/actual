@@ -78,8 +78,11 @@ export async function createScheduleList(
         : null;
     const rule = await getRuleForSchedule(sid);
     const conditions = rule.serialize().conditions;
-    const { date: dateConditions, amount: amountCondition } =
-      extractScheduleConds(conditions);
+    const {
+      date: dateConditions,
+      amount: amountCondition,
+      account: accountCondition,
+    } = extractScheduleConds(conditions);
     // The amount condition can be removed from a schedule's rule on the Rules
     // page. The Schedules page shows such a schedule as 0, so budget it as 0
     // too. There is then nothing to adjust, and a fixed adjustment can't tell
@@ -160,7 +163,7 @@ export async function createScheduleList(
 
     // Unless the current category is relevant to the schedule, target the post-rule amount.
     const sign = category.is_income ? 1 : -1;
-    const target =
+    let target =
       sign *
       (categorySubtransactions?.length
         ? categorySubtransactions.reduce((acc, t) => acc + t.amount, 0)
@@ -178,6 +181,23 @@ export async function createScheduleList(
       current_month,
     );
     const displayName = scheduleName ?? template.name ?? '';
+
+    // Schedules are in the currency of their account, budgets in the main one
+    const currency = accountsMap.get(accountCondition?.value)?.currency;
+    const mainCurrency = currency ? await db.getMainCurrency() : null;
+    if (currency && mainCurrency && !completed) {
+      const rate = await db.getExchangeRate(
+        currency,
+        mainCurrency,
+        next_date_string,
+      );
+      if (rate == null) {
+        throw new Error(
+          `Schedule ${displayName} has no exchange rate from ${currency} to ${mainCurrency}.`,
+        );
+      }
+      target = Math.round(target * rate);
+    }
     const isPastDue = num_months < 0;
     t.push({
       template,

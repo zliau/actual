@@ -1,6 +1,15 @@
 // @ts-strict-ignore
 import type { SchemaConfig } from '#server/aql/compiler';
 
+import {
+  accountCurrencyFields,
+  accountViews,
+  currencyTableDependencies,
+  exchangeRatesTable,
+  transactionCurrencyFields,
+  transactionCurrencyViewFields,
+} from './currencies';
+
 function f(type: string, opts?: Record<string, unknown>) {
   return { type, ...opts };
 }
@@ -40,6 +49,7 @@ export const schema = {
     account: f('id', { ref: 'accounts', required: true }),
     category: f('id', { ref: 'categories' }),
     amount: f('integer', { default: 0, required: true }),
+    ...transactionCurrencyFields,
     payee: f('id', { ref: 'payees' }),
     notes: f('string'),
     date: f('date', { required: true }),
@@ -79,6 +89,7 @@ export const schema = {
     last_sync: f('string'),
     bank_sync_status: f('string'),
     account_group_id: f('id', { ref: 'account_groups' }),
+    ...accountCurrencyFields,
   },
   account_groups: {
     id: f('id'),
@@ -86,6 +97,7 @@ export const schema = {
     sort_order: f('float'),
     tombstone: f('boolean'),
   },
+  exchange_rates: exchangeRatesTable,
   categories: {
     id: f('id'),
     name: f('string'),
@@ -260,10 +272,15 @@ export const schemaConfig: SchemaConfig = {
       case 'payees':
         return 'v_payees';
 
+      case 'accounts':
+        return 'v_accounts';
+
       default:
     }
     return name;
   },
+
+  tableDependencies: currencyTableDependencies,
 
   customizeQuery(queryState) {
     const { table: tableName } = queryState;
@@ -299,6 +316,8 @@ export const schemaConfig: SchemaConfig = {
           return ['sort_order', 'id'];
         case 'dashboard_pages':
           return ['sort_order', 'id'];
+        case 'exchange_rates':
+          return [{ date: 'desc' }, 'id'];
         case 'schedules':
           return [{ $condition: { completed: true } }, 'next_date'];
         default:
@@ -314,6 +333,8 @@ export const schemaConfig: SchemaConfig = {
   },
 
   views: {
+    accounts: accountViews,
+
     payees: {
       v_payees: internalFields => {
         const fields = internalFields({
@@ -391,6 +412,7 @@ export const schemaConfig: SchemaConfig = {
           payee: 'pm.targetId',
           category: `CASE WHEN _.isParent = 1 THEN NULL ELSE cm.transferId END`,
           amount: `IFNULL(_.amount, 0)`,
+          ...transactionCurrencyViewFields,
           parent_id: 'CASE WHEN _.isChild = 0 THEN NULL ELSE _.parent_id END',
         });
 
@@ -398,6 +420,7 @@ export const schemaConfig: SchemaConfig = {
           SELECT ${fields} FROM transactions _
           LEFT JOIN category_mapping cm ON cm.id = _.category
           LEFT JOIN payee_mapping pm ON pm.id = _.description
+          LEFT JOIN accounts a ON a.id = _.acct
           WHERE
            _.date IS NOT NULL AND
            _.acct IS NOT NULL AND
