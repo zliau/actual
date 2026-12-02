@@ -19,8 +19,10 @@ vi.mock(
 type SerializedQuery = ReturnType<Query['serialize']>;
 
 // Reports that add up income and spending across accounts have to count
-// amounts in the main currency
+// amounts in the main currency, and leave out what investment accounts write
+// for changes in market value, which is neither.
 function expectIncomeAndSpending(query: SerializedQuery) {
+  expect(query.filterExpressions).toContainEqual({ investment_type: null });
   const text = JSON.stringify(query.selectExpressions);
   expect(text).toContain('"$main_amount"');
   expect(text).not.toContain('"$amount"');

@@ -28,6 +28,7 @@ import type { ServerHandlers } from '#types/server-handlers';
 
 import type { SyncResponse } from './accounts/app';
 import { addTransactions } from './accounts/sync';
+import { getInvestmentApiHandlers } from './api-investments';
 import {
   accountGroupModel,
   accountModel,
@@ -780,6 +781,8 @@ handlers['api/account-create'] = withMutation(async function ({
     name: account.name,
     offBudget: account.offbudget,
     closed: account.closed,
+    currency: account.currency,
+    investment: account.investment,
     // Current the API expects an amount but it really should expect
     // an integer
     balance: initialBalance != null ? integerToAmount(initialBalance) : null,
@@ -788,8 +791,10 @@ handlers['api/account-create'] = withMutation(async function ({
 
 handlers['api/account-update'] = withMutation(async function ({ id, fields }) {
   checkFileOpen();
+  // These are set when the account is created, and depend on what it holds
+  const { currency: _currency, investment: _investment, ...changes } = fields;
   // @ts-expect-error - fix me
-  return db.updateAccount({ id, ...accountModel.fromExternal(fields) });
+  return db.updateAccount({ id, ...accountModel.fromExternal(changes) });
 });
 
 handlers['api/account-close'] = withMutation(async function ({
@@ -1286,6 +1291,11 @@ handlers['api/get-id-by-name'] = async function ({ type, name }) {
 handlers['api/get-server-version'] = async function () {
   return handlers['get-server-version']();
 };
+
+Object.assign(
+  handlers,
+  getInvestmentApiHandlers(() => handlers, { withMutation, checkFileOpen }),
+);
 
 export function installAPI(serverHandlers: ServerHandlers) {
   const merged = Object.assign({}, serverHandlers, handlers);

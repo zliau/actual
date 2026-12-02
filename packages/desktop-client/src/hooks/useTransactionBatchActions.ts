@@ -20,6 +20,7 @@ import type {
   TransactionEntity,
 } from '@actual-app/core/types/models';
 
+import { getInvestmentDeleteNote, sendTransactionDeletes } from '#investments';
 import { pushModal } from '#modals/modalsSlice';
 import type {
   ConfirmTransactionEditReason,
@@ -292,7 +293,11 @@ export function useTransactionBatchActions() {
           .options({ splits: 'grouped' }),
       );
 
-      const transactions = data as TransactionEntity[];
+      // What investment accounts write comes from their trades, and a copy
+      // would throw off the balance
+      const transactions = (data as TransactionEntity[]).filter(
+        transaction => !transaction.investment_type,
+      );
 
       const changes = {
         added: transactions.reduce(
@@ -318,19 +323,24 @@ export function useTransactionBatchActions() {
   };
 
   const onBatchDelete = async ({ ids, onSuccess }: BatchDeleteProps) => {
-    const onConfirmDelete = (ids: Array<TransactionEntity['id']>) => {
+    const onConfirmDelete = async (ids: Array<TransactionEntity['id']>) => {
+      const investmentNote = await getInvestmentDeleteNote(ids, t);
       dispatch(
         pushModal({
           modal: {
             name: 'confirm-delete',
             options: {
-              message:
+              message: [
                 ids.length > 1
                   ? t(
                       'Are you sure you want to delete these {{count}} transactions?',
                       { count: ids.length },
                     )
                   : t('Are you sure you want to delete the transaction?'),
+                investmentNote,
+              ]
+                .filter(Boolean)
+                .join(' '),
               onConfirm: async () => {
                 const { data } = await aqlQuery(
                   q('transactions')
@@ -381,8 +391,9 @@ export function useTransactionBatchActions() {
                     : diff.updated;
                 });
 
-                await send('transactions-batch-update', changes);
-                onSuccess?.(ids);
+                if (await sendTransactionDeletes(changes, dispatch, t)) {
+                  onSuccess?.(ids);
+                }
               },
             },
           },

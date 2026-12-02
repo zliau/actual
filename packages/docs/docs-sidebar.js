@@ -128,6 +128,7 @@ const sidebars = {
           },
           items: [
             'accounts/reconciliation',
+            'accounts/investments',
             {
               type: 'category',
               label: 'Importing Transactions',
@@ -278,6 +279,7 @@ const sidebars = {
           link: { type: 'doc', id: 'api/index' },
           items: [
             'api/reference',
+            'api/investments',
             'api/cli',
             {
               type: 'category',

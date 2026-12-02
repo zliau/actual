@@ -39,4 +39,12 @@ describe('validForMerge', () => {
     const transfer2 = { ...t2, transfer_id: 'transfer2', payee: 'account3' };
     expect(validForMerge(transfer1, transfer2)).toBe(true);
   });
+
+  it.each(['trade', 'market-value'] as const)(
+    'cannot merge a transaction written by an investment account (%s)',
+    investment_type => {
+      expect(validForMerge({ ...t1, investment_type }, t2)).toBe(false);
+      expect(validForMerge(t1, { ...t2, investment_type })).toBe(false);
+    },
+  );
 });

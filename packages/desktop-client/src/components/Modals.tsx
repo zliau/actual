@@ -9,6 +9,7 @@ import { useMetadataPref } from '#hooks/useMetadataPref';
 import { useModalState } from '#hooks/useModalState';
 import { SheetNameProvider } from '#hooks/useSheetName';
 import { isCurrencyModal } from '#modals/currencyModals';
+import { isInvestmentModal } from '#modals/investmentModals';
 import { closeModal } from '#modals/modalsSlice';
 import { useDispatch } from '#redux';
 
@@ -56,6 +57,7 @@ import { GoCardlessExternalMsgModal } from './modals/GoCardlessExternalMsgModal'
 import { GoCardlessInitialiseModal } from './modals/GoCardlessInitialiseModal';
 import { HoldBufferModal } from './modals/HoldBufferModal';
 import { ImportTransactionsModal } from './modals/ImportTransactionsModal';
+import { InvestmentModals } from './modals/InvestmentModals';
 import { KeyboardShortcutModal } from './modals/KeyboardShortcutModal';
 import { LoadBackupModal } from './modals/LoadBackupModal';
 import { ConfirmChangeDocumentDirModal } from './modals/manager/ConfirmChangeDocumentDir';
@@ -122,6 +124,9 @@ export function Modals() {
       const key = `${name}-${idx}`;
       if (isCurrencyModal(modal)) {
         return <CurrencyModals key={key} modal={modal} />;
+      }
+      if (isInvestmentModal(modal)) {
+        return <InvestmentModals key={key} modal={modal} />;
       }
       switch (name) {
         case 'goal-templates':

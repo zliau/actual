@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { getInvestmentObjects } from './investment-types';
+
 export const types = {
   id: {
     name: 'id',
@@ -180,7 +182,31 @@ export const objects = {
         </span>
       ),
     },
+    {
+      name: 'currency',
+      type: 'string | null',
+      description: (
+        <span>
+          The currency code of the account, or <code>null</code> for the main
+          currency of the budget. Can only be set when creating the account.
+        </span>
+      ),
+    },
+    {
+      name: 'investment',
+      type: 'boolean',
+      description: (
+        <span>
+          Whether this is an <a href="investments">investment account</a>. Can
+          only be set when creating the account, which then needs a{' '}
+          <code>currency</code> of <code>USD</code> or <code>CAD</code>, and is
+          always off budget.
+        </span>
+      ),
+    },
   ],
+
+  ...getInvestmentObjects(types),
 
   accountGroup: [
     { name: 'id', type: types.id },

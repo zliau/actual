@@ -1,5 +1,6 @@
 export type * from './account';
 export type * from './account-group';
+export type * from './activity-import';
 export type * from './akahu';
 export type * from './bank';
 export type * from './bank-sync';
@@ -10,7 +11,9 @@ export type * from './enablebanking';
 export type * from './exchange-rate';
 export type * from './forecast';
 export type * from './gocardless';
+export type * from './holdings-reconcile';
 export type * from './import-transaction';
+export type * from './investment';
 export type * from './nearby-payee';
 export type * from './note';
 export type * from './openid';
